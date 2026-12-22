@@ -50,7 +50,7 @@ def main():
     start_root = st.selectbox(
         "Select you folder path.",
         [
-            "/Volumes/T7 Shield/T7/LOKI2/output/",#  #ToDo Fix the path
+            "/Volumes/T7 Shield/T7/LOKI2/output/",  #  #ToDo Fix the path
         ],
     )
     # read subfolders in a give directory based on the actual directory level
@@ -85,8 +85,6 @@ def main():
             filtered_df = image_df[image_df["label"] == selected_filter].copy()
             print(filtered_df)
             filtered_df = filtered_df.reset_index()
-            if filtered_df.empty:
-                st.write("No Images in this folder.")
 
         else:
             filtered_df = image_df.copy()
@@ -99,28 +97,32 @@ def main():
             st.session_state.selected_filter = selected_filter
             st.session_state["current_image_index"] = 0
 
+    if filtered_df.empty:
+        with col3:
+            st.write("No Images in this folder.")
+        return
+
     with col3:
         st.write("\n")
         st.write("\n")
         st.write("\n")
-        if not filtered_df.empty:
-            current_image_index = st.session_state.get("current_image_index", 0)
-            default_label = filtered_df["label"][current_image_index]
-            selected_image_label = st.selectbox(
-                "Select Label:", unique_labels, index=unique_labels.index(default_label)
+        current_image_index = st.session_state.get("current_image_index", 0)
+        default_label = filtered_df["label"][current_image_index]
+        selected_image_label = st.selectbox(
+            "Select Label:", unique_labels, index=unique_labels.index(default_label)
+        )
+        with col2:
+            st.title("DeepLOKI: Labeltool")
+            # st.caption('This is a string that explains something above.')
+            st.image(
+                image=Image.open(filtered_df["path_to_image"][current_image_index])
+                .convert("RGB")
+                .resize((800, 800)),
+                width="stretch",
+                caption=f"{filtered_df['imagename'][current_image_index]}: {filtered_df['label'][current_image_index]} ",
             )
-            with col2:
-                st.title("DeepLOKI: Labeltool")
-                # st.caption('This is a string that explains something above.')
-                st.image(
-                    image=Image.open(filtered_df["path_to_image"][current_image_index])
-                    .convert("RGB")
-                    .resize((800, 800)),
-                    use_column_width=True,
-                    caption=f"{filtered_df['imagename'][current_image_index]}: {filtered_df['label'][current_image_index]} ",
-                )
 
-            # Default value for "Select Label" dropdown
+        # Default value for "Select Label" dropdown
 
         with col3:
             st.write("\n")

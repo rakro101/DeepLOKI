@@ -32,11 +32,11 @@ def folder_name(confi: float, pred: str, treshold: float) -> str:
 
 
 def predict_folder(
-        haul_pic_path: str = haul_pic_path,
-        ending: str = ".bmp",
-        arch: str = "dtl_resnet18_classifier",
-        target: Optional[str] = None,
-        tr: float = 0.5,
+    haul_pic_path: str = haul_pic_path,
+    ending: str = ".bmp",
+    arch: str = "DTL",
+    target: Optional[str] = None,
+    tr: float = 0.5,
 ) -> pd.DataFrame:
     """
     predict all classes for the images in the folder
@@ -83,7 +83,7 @@ def predict_folder(
     if target is None:
         results.to_csv(f"inference/csv/inference_results_{arch}.csv", sep=";")
         print("Saved inference %s" f"inference/csv/inference_results_{arch}.csv")
-    #else:
+    # else:
     #    results.to_csv(f"{target}_{arch}.csv", sep=";")
     #    print("Saved inference %s" f"{target}_{arch}.csv")
     return results
@@ -131,8 +131,8 @@ def copy_to_folder(results: pd.DataFrame, target="inference/sorted"):
 
     """
     for row in results.iterrows():
-        source = f"{row[1][0]}"
-        dest = f"{target}/{row[1][3]}"
+        source = f"{row[1]['file_names']}"
+        dest = f"{target}/{row[1]['folder']}"
         filename = os.path.basename(source)
         # Use shutil.copyfile to copy the file from the original path to the destination directory
         # change always to png images
@@ -140,18 +140,17 @@ def copy_to_folder(results: pd.DataFrame, target="inference/sorted"):
             source,
             os.path.join(dest, filename.replace("." + filename.split(".")[-1], ".png")),
         )
-    print("Save csv to %s",f"{target.replace('sorted', 'csv')}_inference_results.csv")
+    print("Save csv to %s", f"{target.replace('sorted', 'csv')}_inference_results.csv")
     results.to_csv(f"{target.replace('sorted', 'csv')}_inference_results.csv", sep=";")
     return None
 
 
 def main(
-        haul_pic_path: str = haul_pic_path,
-        ending: str = ".bmp",
-        arch: str = "dino_resnet18_classifier",
-        target: str = "inference/sorted",
-        tr: float = 0.05,
-
+    haul_pic_path: str = haul_pic_path,
+    ending: str = ".bmp",
+    arch: str = "DINO",
+    target: str = "inference/sorted",
+    tr: float = 0.05,
 ):
     """
     main methods
@@ -166,7 +165,11 @@ def main(
     """
     # get preds
     results = predict_folder(
-        haul_pic_path=haul_pic_path, ending=ending, arch=arch, target=target, tr=tr,
+        haul_pic_path=haul_pic_path,
+        ending=ending,
+        arch=arch,
+        target=target,
+        tr=tr,
     )
     # create folders
     print("Create folders:")
@@ -181,10 +184,10 @@ def main(
 if __name__ == "__main__":
     # main(haul_pic_path="data/loki_raw_output/0010_PS121-010-03/")
     # data/data_set_004/test/Bubble
-    # main(haul_pic_path="data/data_set_004/test/Bubble", ending=".png", arch="dtl_resnet18_classifier")
+    # main(haul_pic_path="data/data_set_004/test/Bubble", ending=".png", arch="DTL")
     main(
         haul_pic_path="data/loki_raw_output/0010_PS121-010-03/",
         ending=".bmp",
-        arch="dino_resnet18_classifier",
+        arch="DINO",
         target="inference/sorted",
     )

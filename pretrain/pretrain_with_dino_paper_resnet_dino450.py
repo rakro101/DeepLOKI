@@ -3,10 +3,11 @@ import copy
 import pytorch_lightning as pl
 import torch
 import torchvision
-from lightly.data import DINOCollateFunction, LightlyDataset
+from lightly.data import LightlyDataset
 from lightly.loss import DINOLoss
 from lightly.models.modules import DINOProjectionHead
 from lightly.models.utils import deactivate_requires_grad, update_momentum
+from lightly.transforms.dino_transform import DINOTransform
 from lightly.utils.scheduler import cosine_schedule
 from loki_dataset import LokiDataset
 from pytorch_lightning import seed_everything
@@ -66,15 +67,11 @@ class DINO(pl.LightningModule):
 
 model = DINO()
 
-dataset = LightlyDataset.from_torch_dataset(LokiDataset())
-
-
-collate_fn = DINOCollateFunction()
+dataset = LightlyDataset.from_torch_dataset(LokiDataset(img_transform=DINOTransform()))
 
 dataloader = DataLoader(
     dataset,
     batch_size=512,
-    collate_fn=collate_fn,
     shuffle=True,
     drop_last=True,
     num_workers=8 * 8,
@@ -82,14 +79,15 @@ dataloader = DataLoader(
 
 
 if __name__ == "__main__":
-    gpus = 8 if torch.cuda.is_available() else 0
-    print(torch.cuda.is_available())
+    use_cuda = torch.cuda.is_available()
+    print(use_cuda)
     trainer = pl.Trainer(
         max_epochs=450,
-        gpus=gpus,
+        accelerator="cuda" if use_cuda else "cpu",
+        devices=8 if use_cuda else 1,
         strategy="ddp",
         sync_batchnorm=True,
-        replace_sampler_ddp=True,
+        use_distributed_sampler=True,
     )
     trainer.fit(model=model, train_dataloaders=dataloader)
     print("Finish")

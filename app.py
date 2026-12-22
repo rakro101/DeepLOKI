@@ -13,7 +13,7 @@ def main():
     st.title("DeepLOKI: Automatic classify LOKI-Images")
     # st.caption('This is a string that explains something above.')
     st.write("\n")
-    #container1 = st.container()
+    # container1 = st.container()
 
     st.subheader("Data for analysis:")
     # drag&drop
@@ -22,14 +22,14 @@ def main():
     st.write(f"Selected folder_path: {folder_path}")
     st.write("\n")
 
-    #container2 = st.container()
+    # container2 = st.container()
     st.subheader("Path to the classification folders")
     st.write("\n")
 
     save_folder_path = st.selectbox(
         "Select you folder path.",
         [
-            "/Volumes/T7 Shield/T7/LOKI2/output",#  ./inference/sorted
+            "/Volumes/T7 Shield/T7/LOKI2/output",  #  ./inference/sorted ToDo
         ],
     )
     time_stamp = datetime.datetime.now()
@@ -38,15 +38,19 @@ def main():
     col1, col2 = st.columns(2)
     with col1:
         TR = st.slider(
-                "Threshold", min_value=0.0, max_value=1.0, value=0.5, step=0.01, help="Select the confidence threshold for sorting.",
-            )
+            "Threshold",
+            min_value=0.0,
+            max_value=1.0,
+            value=0.5,
+            step=0.01,
+            help="Select the confidence threshold for sorting.",
+        )
 
     st.write(f"Selected save_folder_path: {save_folder_path+sub_dir}")
 
     with col2:
         option = st.selectbox("Select a classifier?", ("DTL", "DINO"))
         ending = st.selectbox("Select a image format?", (".png", ".bmp"))
-
 
     if st.button("Start Sorting"):
         with st.spinner("(Pre-)Sorting images..."):
@@ -57,7 +61,7 @@ def main():
                 ending=ending,
                 arch=option,
                 target=save_folder_path + sub_dir + "_" + option,
-                tr = TR,
+                tr=TR,
             )
             elapsed_time = time.time() - start_time
         st.write("\n")

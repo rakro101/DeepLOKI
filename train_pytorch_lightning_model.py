@@ -22,8 +22,9 @@ if __name__ == "__main__":
     num_classes = lrvd.n_classes
     label_encoder = lrvd.label_encoder
     logger = WandbLogger(project="loki")
-    print(wandb.run.name)
-    print(wandb.run.id)
+    run = logger.experiment  # starts the wandb run
+    print(run.name)
+    print(run.id)
     model = DtlModel(
         input_shape=(3, 300, 300),
         label_encoder=label_encoder,
@@ -31,11 +32,11 @@ if __name__ == "__main__":
         arch="resnet_dino450",
         transfer=True,
         num_train_layers=62,  # attention #resnet18 has here 62 layers, because a (FC) is counted as 2 y=xA^T+b
-        wandb_name=wandb.run.name,
+        wandb_name=run.name,
         learning_rate=0.0001,
     )
     trainer = pl.Trainer(
-        precision=16,
+        precision="16-mixed",
         logger=logger,
         max_epochs=1,
         accelerator="mps",
@@ -44,7 +45,7 @@ if __name__ == "__main__":
         # limit_train_batches=1
     )
     trainer.fit(model, dm)
-    folder_path = f"loki/{wandb.run.id}/checkpoints/"
+    folder_path = f"loki/{run.id}/checkpoints/"
     file_pattern = folder_path + "*.ckpt"
     file_list = glob.glob(file_pattern)
     print(file_list[0])

@@ -1,0 +1,7 @@
+# Development tools: formatting, linting, tests and vulnerability check
+black==26.12.0
+isort==9.0.2
+pip==26.3.1
+pip-audit==2.10.1
+pylint==4.2.1
+pytest==9.2.0

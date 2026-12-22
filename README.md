@@ -1,5 +1,3 @@
-[![DOI:10.3389/fmars.2023.1280510](http://img.shields.io/badge/DOI-<10.3389/fmars.2023.1280510>-<#00000>.svg)](https://doi.org/10.3389/fmars.2023.1280510)
-
 # DeepLOKI
 
 Zooplankton plays a crucial role in the ocean’s ecology, serving as a foundational component in
@@ -31,16 +29,53 @@ control of the data. Our methodology remains agnostic to the specific imaging en
 such as Loki, UVP, or ZooScan, as long as there is a sufficient amount of appropriately labeled
 data available to enable effective task performance by our algorithms.
 
+# New location:
+https://gitlab.com/qtb-hhu/marine/deeploki 
+
 # Installation Guide
-https://pytorch.org/get-started/locally/
-
-pip install torch==1.13.1 torchvision==0.14.1 torchaudio==0.13.1
+DeepLOKI requires Python 3.14.
 
 ```
-brew install python@3.10
-pip3 install torch torchvision torchaudio
-pip3 install -r requirements_.txt
+brew install python@3.14
+python3.14 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements_.txt
 ```
+
+`requirements_.txt` pins every package for macOS and Linux. For other platforms or CUDA
+versions see https://pytorch.org/get-started/locally/.
+
+Model checkpoints trained with the older versions still work and give the same predictions.
+The original environment used for the paper (Python 3.10, PyTorch 1.13.1) is in the git
+history at commit `905a431`.
+
+# Security check
+[pip-audit](https://github.com/pypa/pip-audit) checks the pinned packages for known
+vulnerabilities (CVEs):
+
+```
+pip install -r requirements-dev.txt
+pip-audit -r requirements_.txt --no-deps --disable-pip
+```
+
+The GitLab pipeline runs this check as well, together with `pytest`, `pylint` and `black`.
+
+It exits with code 1 if it finds anything. To fix findings, update the pins and run the check
+again. The direct dependencies are listed in `requirements.in`, and
+[uv](https://docs.astral.sh/uv/) generates `requirements_.txt` from it:
+
+```
+uv pip compile requirements.in --universal --python-version 3.14 --upgrade -o requirements_.txt
+```
+
+Known finding (as of 2026-12-22). The GitLab job ignores it with `--ignore-vuln`; remove that
+option once a fixed version is out:
+
+| Package       | ID                                   | Fixed version | Impact on DeepLOKI                                                                         |
+|---------------|--------------------------------------|---------------|--------------------------------------------------------------------------------------------|
+| pillow 13.0.0 | CVE-2026-137940, GHSA-rr9w-vmjp-9cg9 | none yet      | Crash in `ImageMath` on a crafted image. DeepLOKI and its packages do not use that module. |
+
+Only use checkpoints from sources you trust.
 
 # Usage
 First download the example_haul.zip, model_ckpt.zip, loki.zip. and the sort.zip from
@@ -63,9 +98,14 @@ Image Labeling: Run start_app_sort.py
 
 Training: Run train_pytorch_lightning_model.py
 
-PreTraining: Run pretrain/pretrain_with_dino_paper_resnet_dino450.py
+Note: up to commit `905a431` a bug skipped the training augmentation defined in `loki_datasets.py`.
+It is now applied, so newly trained models are not directly comparable to earlier ones.
+
+PreTraining: Run pretrain/pretrain_with_dino_paper_resnet_dino450.py (needs 8 Nvidia GPUs)
 
 # Software used
+These are the versions used for the paper. The current code uses the versions in `requirements_.txt`.
+
 Training and Validation was performed on an Nvidia A$100$ (Nvidia Corp., Santa Clara, CA, USA) and on Apple M1 MAX with 32 GB (Apple, USA), depending on the computational power needed, for example self-supervised pre-training was performed on a Hyper performing cluster with Nvidia A$100$. <br>
 On the Macbook Pro (Apple, USA) we used:<br>
 Python VERSION:3.10.5<br>

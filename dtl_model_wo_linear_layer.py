@@ -2,6 +2,7 @@ from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import pytorch_lightning as pl
 import torch
@@ -13,11 +14,27 @@ from sklearn.metrics import (
     classification_report,
     confusion_matrix,
 )
+from sklearn.preprocessing import LabelEncoder
 from torch import nn
 from torchmetrics import Accuracy
 
 torch.manual_seed(42)
 seed = seed_everything(42, workers=True)
+
+# Fine-tuned checkpoints store the fitted LabelEncoder as a hyperparameter. torch.load
+# rejects such objects by default because unpickling them can run arbitrary code, so
+# allow only the types the encoder consists of. The numpy function is listed under both
+# names because checkpoints written with numpy 1 use the old one.
+torch.serialization.add_safe_globals(
+    [
+        LabelEncoder,
+        np.ndarray,
+        np.dtype,
+        np.dtypes.ObjectDType,
+        (np._core.multiarray._reconstruct, "numpy.core.multiarray._reconstruct"),
+        (np._core.multiarray._reconstruct, "numpy._core.multiarray._reconstruct"),
+    ]
+)
 
 
 class DtlModel(pl.LightningModule):
@@ -55,15 +72,25 @@ class DtlModel(pl.LightningModule):
         self.num_train_layers = num_train_layers
         self.arch = arch
         if arch == "resnet18":
-            self.feature_extractor = models.resnet18(pretrained=transfer)
+            self.feature_extractor = models.resnet18(
+                weights="IMAGENET1K_V1" if transfer else None
+            )
         elif arch == "resnet50":
-            self.feature_extractor = models.resnet50(pretrained=transfer)
+            self.feature_extractor = models.resnet50(
+                weights="IMAGENET1K_V1" if transfer else None
+            )
         elif arch == "vgg16":
-            self.feature_extractor = models.vgg16(pretrained=transfer)
+            self.feature_extractor = models.vgg16(
+                weights="IMAGENET1K_V1" if transfer else None
+            )
         elif arch == "vitb":
-            self.feature_extractor = models.vit_b_16(pretrained=transfer)
+            self.feature_extractor = models.vit_b_16(
+                weights="IMAGENET1K_V1" if transfer else None
+            )
         elif arch == "effnet":
-            self.feature_extractor = models.efficientnet_v2_s(pretrained=transfer)
+            self.feature_extractor = models.efficientnet_v2_s(
+                weights="IMAGENET1K_V1" if transfer else None
+            )
         elif arch == "resnet_dino":
             c_path = "saved_models/epoch=299-step=34200.ckpt"
             checkpoint = torch.load(c_path, map_location=torch.device("mps"))
@@ -75,7 +102,7 @@ class DtlModel(pl.LightningModule):
                 if key.startswith("teacher_backbone"):
                     student_backbone_state_dict[key[stlen:]] = value
             # create a new ResNet model with the same architecture as the teacher backbone
-            resnet = models.resnet18(pretrained=False)
+            resnet = models.resnet18(weights=None)
             model = nn.Sequential(*list(resnet.children())[:-1])
             # load the extracted teacher backbone weights into the new model
             model.load_state_dict(student_backbone_state_dict)
@@ -93,7 +120,7 @@ class DtlModel(pl.LightningModule):
                 if key.startswith("teacher_backbone"):
                     student_backbone_state_dict[key[stlen:]] = value
             # create a new ResNet model with the same architecture as the teacher backbone
-            resnet = models.resnet18(pretrained=False)
+            resnet = models.resnet18(weights=None)
             model = nn.Sequential(*list(resnet.children())[:-1])
             # load the extracted teacher backbone weights into the new model
             model.load_state_dict(student_backbone_state_dict)
@@ -108,7 +135,7 @@ class DtlModel(pl.LightningModule):
                 if key.startswith("teacher_backbone"):
                     student_backbone_state_dict[key[stlen:]] = value
             # create a new ResNet model with the same architecture as the teacher backbone
-            resnet = models.resnet50(pretrained=False)
+            resnet = models.resnet50(weights=None)
             model = nn.Sequential(*list(resnet.children())[:-1])
             # load the extracted teacher backbone weights into the new model
             model.load_state_dict(student_backbone_state_dict)
@@ -130,7 +157,10 @@ class DtlModel(pl.LightningModule):
         n_sizes = self._get_conv_output(input_shape)
         self.classifier = nn.Linear(n_sizes, num_classes)
         self.criterion = nn.CrossEntropyLoss()
-        self.accuracy = Accuracy()
+        # forward returns the raw features, so there are n_sizes "classes" here
+        self.accuracy = Accuracy(task="multiclass", num_classes=n_sizes)
+        # Lightning 2 no longer hands the step outputs to the epoch end hooks
+        self.epoch_outputs = {"val": [], "test": []}
 
     # returns the size of the output tensor going into the Linear layer from the conv block.
     def _get_conv_output(self, shape):
@@ -196,7 +226,9 @@ class DtlModel(pl.LightningModule):
         Returns:
             dict with loss, outputs and gt
         """
-        return self._shared_eval_step(batch, "val")
+        outputs = self._shared_eval_step(batch, "val")
+        self.epoch_outputs["val"].append(outputs)
+        return outputs
 
     def test_step(self, batch: torch.Tensor, batch_idx: int):
         """
@@ -208,7 +240,9 @@ class DtlModel(pl.LightningModule):
         Returns:
             dict with loss, outputs and gt
         """
-        return self._shared_eval_step(batch, "test")
+        outputs = self._shared_eval_step(batch, "test")
+        self.epoch_outputs["test"].append(outputs)
+        return outputs
 
     def _shared_eval_step(self, batch: torch.Tensor, mode: str):
         """
@@ -298,27 +332,25 @@ class DtlModel(pl.LightningModule):
             f"{model_dir}/{self.wandb_name}_{mode}_labels_predictions.csv", sep=";"
         )
 
-    def test_epoch_end(self, outputs: torch.Tensor):
+    def on_test_epoch_end(self):
         """
         Calculate the metrics at the end of epoch for testing step
 
-        Args:
-            outputs:
         Returns:
             None
         """
-        self._epoch_end(outputs, "test")
+        self._epoch_end(self.epoch_outputs["test"], "test")
+        self.epoch_outputs["test"].clear()
 
-    def validation_epoch_end(self, outputs: torch.Tensor):
+    def on_validation_epoch_end(self):
         """
         Calculate the metrics at the end of epoch for validation step
 
-        Args:
-            outputs:
         Returns:
             None
         """
-        self._epoch_end(outputs, "val")
+        self._epoch_end(self.epoch_outputs["val"], "val")
+        self.epoch_outputs["val"].clear()
 
     def predict_step(
         self, batch: torch.Tensor, batch_idx: int, dataloader_idx: int = 0
@@ -338,14 +370,12 @@ class DtlModel(pl.LightningModule):
     def lr_scheduler_step(
         self,
         scheduler: Any,
-        optimizer_idx: int,
         metric: Optional[Any],
     ) -> None:
         """
         LR Sheduler Step
         Args:
             scheduler:
-            optimizer_idx:
             metric:
         Returns:
             None

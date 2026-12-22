@@ -14,7 +14,7 @@ def st_directory_picker(initial_path=Path()):
     manual_input = Path(manual_input)
     if manual_input != st.session_state.path:
         st.session_state.path = manual_input
-        st.experimental_rerun()
+        st.rerun()
 
     _, col1, col2, col3, _ = st.columns([3, 1, 3, 1, 3])
 
@@ -22,7 +22,7 @@ def st_directory_picker(initial_path=Path()):
         st.markdown("#")
         if st.button("⬅️") and "path" in st.session_state:
             st.session_state.path = st.session_state.path.parent
-            st.experimental_rerun()
+            st.rerun()
 
     with col2:
         subdirectroies = [
@@ -48,6 +48,6 @@ def st_directory_picker(initial_path=Path()):
                 st.session_state.path = Path(
                     st.session_state.path, st.session_state.new_dir
                 )
-                st.experimental_rerun()
+                st.rerun()
 
     return st.session_state.path

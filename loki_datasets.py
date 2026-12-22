@@ -1,3 +1,4 @@
+import copy
 import os
 
 import numpy as np
@@ -125,10 +126,9 @@ class LokiPredictDataset(Dataset):
                     or name.endswith(".png")
                 ):
 
-
                     if self.ending in [".bmp"]:
                         if name[:2] == "._":
-                            #name_list.append(name[2:])
+                            # name_list.append(name[2:])
                             print("Double with ._")
                         else:
                             name_list.append(name)
@@ -191,28 +191,37 @@ class LokiDataModule(pl.LightningDataModule):
         self.augmentation = transforms.Compose(
             [
                 transforms.ToTensor(),
-                transforms.RandomResizedCrop(size=300, scale=(0.8, 1.0)),  #
+                transforms.RandomResizedCrop(
+                    size=300, scale=(0.8, 1.0), antialias=False
+                ),
                 transforms.RandomRotation(degrees=15),
                 transforms.RandomHorizontalFlip(),
                 transforms.CenterCrop(size=224),
                 # transforms.RandomInvert(p=1),
-                transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
                 transforms.RandomAutocontrast(p=0.25),
                 transforms.RandomPerspective(distortion_scale=0.25, p=0.25),
                 transforms.RandomAdjustSharpness(sharpness_factor=4, p=0.25),
+                # Last, because the contrast and sharpness steps expect values in [0, 1]
+                # and clip everything else.
+                transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
             ]
         )
         # Preprocessing steps applied to validation and test set.
         self.transform = transforms.Compose(
             [
                 transforms.ToTensor(),
-                transforms.Resize(size=300),  # 224, 300
+                # The existing checkpoints were trained without antialiasing, which
+                # became the default in torchvision 0.17.
+                transforms.Resize(size=300, antialias=False),  # 224, 300
                 transforms.CenterCrop(size=224),
                 # transforms.RandomInvert(p=1),
                 transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
             ]
         )
 
+        # The transform belongs to the dataset object, so train and val each need their
+        # own. The shallow copy shares the loaded data and leaves the split unchanged.
+        self.val.dataset = copy.copy(train_val_dataset)
         self.train.dataset.img_transform = self.augmentation
         self.val.dataset.img_transform = self.transform
         self.test.dataset.img_transform = self.transform

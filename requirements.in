@@ -1,0 +1,14 @@
+# Direct dependencies. requirements_.txt pins the full set and is generated from this
+# file; see "Security check" in README.md for the command.
+lightly
+matplotlib
+numpy
+pandas
+pillow
+pytorch-lightning
+scikit-learn
+streamlit
+torch
+torchmetrics
+torchvision
+wandb
